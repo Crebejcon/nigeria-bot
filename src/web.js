@@ -1,4 +1,5 @@
 const express = require('express');
+const { randomBytes, timingSafeEqual } = require('node:crypto');
 const session = require('express-session');
 const SQLiteStoreFactory = require('connect-sqlite3');
 const path = require('node:path');
@@ -34,11 +35,14 @@ function requireAdmin(req, res, next) {
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'nigeria-bot' }));
 
 app.get('/auth/discord', (req, res) => {
+  const state = randomBytes(24).toString('hex');
+  req.session.oauthState = state;
   const params = new URLSearchParams({
     client_id: process.env.DISCORD_CLIENT_ID || '',
     redirect_uri: oauthRedirect,
     response_type: 'code',
-    scope: 'identify guilds.members.read'
+    scope: 'identify guilds.members.read',
+    state
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params}`);
 });
@@ -46,6 +50,12 @@ app.get('/auth/discord', (req, res) => {
 app.get('/auth/discord/callback', async (req, res) => {
   try {
     if (!req.query.code) return res.status(400).send('Código OAuth ausente.');
+    const receivedState = String(req.query.state || '');
+    const expectedState = String(req.session.oauthState || '');
+    if (!expectedState || receivedState.length !== expectedState.length || !timingSafeEqual(Buffer.from(receivedState), Buffer.from(expectedState))) {
+      return res.status(400).send('Validação de segurança OAuth falhou. Inicie o login novamente.');
+    }
+    delete req.session.oauthState;
     const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -75,6 +85,7 @@ app.get('/auth/discord/callback', async (req, res) => {
       process.env.ROLE_ADMIN_02_ID, process.env.ROLE_RECRUITER_ID,
       process.env.ROLE_ADM_ID
     ].filter(Boolean);
+    await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
     req.session.user = {
       id: user.id,
       username: user.username,
