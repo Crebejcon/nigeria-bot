@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101a14"><title>Nigéria • Painel administrativo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="dashboard">
+  <header class="topbar"><div class="brand"><div class="brand-mark">N</div><div><strong>NIGÉRIA</strong><small>PAINEL ADMINISTRATIVO</small></div></div><div class="user"><span id="admin-name">Admin</span><a href="/logout">Sair</a></div></header>
+  <main class="wrap">
+    <section class="welcome"><div><p class="eyebrow">CENTRAL DE GESTÃO</p><h1>Visão geral</h1><p class="muted">Acompanhe a organização interna da facção.</p></div><span class="live"><i></i> Sistema online</span></section>
+    <section class="stats">
+      <article class="stat"><span>Membros cadastrados</span><strong id="member-count">—</strong><small>Cadastro interno concluído</small></article>
+      <article class="stat"><span>Turno da manhã</span><strong id="morning-count">—</strong><small>Participantes</small></article>
+      <article class="stat"><span>Turno da tarde</span><strong id="afternoon-count">—</strong><small>Participantes</small></article>
+      <article class="stat"><span>Turno da noite</span><strong id="night-count">—</strong><small>Participantes</small></article>
+    </section>
+    <section class="panel"><div class="section-head"><div><p class="eyebrow">EQUIPE</p><h2>Membros</h2></div><button id="refresh" class="outline">Atualizar</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Usuário</th><th>Turno</th><th>Cadastro</th></tr></thead><tbody id="members"><tr><td colspan="4">Carregando...</td></tr></tbody></table></div>
+    </section>
+    <section class="panel"><div class="section-head"><div><p class="eyebrow">ACOMPANHAMENTO</p><h2>Atividade recente</h2></div></div><div id="activity" class="activity-list">Carregando...</div></section>
+    <footer>Nigéria Bot • Ferramenta interna de organização RP</footer>
+  </main>
+  <script src="/app.js"></script>
+</body></html>
