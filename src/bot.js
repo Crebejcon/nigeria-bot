@@ -6,7 +6,6 @@ const {
   Events,
   GatewayIntentBits,
   ModalBuilder,
-  PermissionFlagsBits,
   SlashCommandBuilder,
   TextInputBuilder,
   TextInputStyle
@@ -24,12 +23,10 @@ const commands = [
     .setDescription('Faça seu cadastro interno após receber aprovação do LIRO.'),
   new SlashCommandBuilder()
     .setName('turnos')
-    .setDescription('Publica o painel para os membros escolherem seu turno.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    .setDescription('Publica o painel para os membros escolherem seu turno.'),
   new SlashCommandBuilder()
     .setName('nigeria-status')
     .setDescription('Mostra um resumo da organização interna.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 ];
 
 client.once(Events.ClientReady, async (readyClient) => {
