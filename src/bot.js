@@ -5,8 +5,11 @@ const {
   Client,
   Events,
   GatewayIntentBits,
+  ModalBuilder,
   PermissionFlagsBits,
-  SlashCommandBuilder
+  SlashCommandBuilder,
+  TextInputBuilder,
+  TextInputStyle
 } = require('discord.js');
 const db = require('./database');
 const { roleIds, hasRole, isAdmin } = require('./config');
@@ -16,6 +19,9 @@ const client = new Client({
 });
 
 const commands = [
+  new SlashCommandBuilder()
+    .setName('cadastro')
+    .setDescription('Faça seu cadastro interno após receber aprovação do LIRO.'),
   new SlashCommandBuilder()
     .setName('turnos')
     .setDescription('Publica o painel para os membros escolherem seu turno.')
@@ -42,7 +48,35 @@ client.once(Events.ClientReady, async (readyClient) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
+      if (!interaction.guild) {
+        return interaction.reply({ content: 'Use este comando dentro do servidor da Nigéria.', ephemeral: true });
+      }
       const guildMember = await interaction.guild.members.fetch(interaction.user.id);
+
+      if (interaction.commandName === 'cadastro') {
+        if (!roleIds.approved || !roleIds.member) {
+          return interaction.reply({ content: 'O cadastro ainda não foi configurado pela administração.', ephemeral: true });
+        }
+        if (!hasRole(guildMember, roleIds.approved)) {
+          return interaction.reply({ content: 'Seu cadastro ainda não foi aprovado pelo LIRO. Assim que receber o cargo **Aprovado**, use /cadastro novamente.', ephemeral: true });
+        }
+        if (hasRole(guildMember, roleIds.member)) {
+          return interaction.reply({ content: 'Você já concluiu seu cadastro interno.', ephemeral: true });
+        }
+        const modal = new ModalBuilder().setCustomId('member_registration').setTitle('Cadastro interno — Nigéria');
+        const rpName = new TextInputBuilder()
+          .setCustomId('rp_name').setLabel('Nome do personagem')
+          .setStyle(TextInputStyle.Short).setMinLength(2).setMaxLength(50).setRequired(true);
+        const gameId = new TextInputBuilder()
+          .setCustomId('game_id').setLabel('ID do jogo')
+          .setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(32).setRequired(true);
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(rpName),
+          new ActionRowBuilder().addComponents(gameId)
+        );
+        return interaction.showModal(modal);
+      }
+
       if (!isAdmin(guildMember)) {
         return interaction.reply({ content: 'Você não tem autorização para usar esta função.', ephemeral: true });
       }
@@ -71,7 +105,34 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
 
+    if (interaction.isModalSubmit() && interaction.customId === 'member_registration') {
+      const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
+      const guildMember = await guild.members.fetch(interaction.user.id);
+      if (!hasRole(guildMember, roleIds.approved)) {
+        return interaction.reply({ content: 'Não encontrei o cargo Aprovado. Peça à administração para verificar sua aprovação no LIRO.', ephemeral: true });
+      }
+      if (!roleIds.member) {
+        return interaction.reply({ content: 'O cargo Membro ainda não foi configurado.', ephemeral: true });
+      }
+      const rpName = interaction.fields.getTextInputValue('rp_name').trim();
+      const gameId = interaction.fields.getTextInputValue('game_id').trim();
+      if (!rpName || !gameId) {
+        return interaction.reply({ content: 'Preencha os dois campos para concluir.', ephemeral: true });
+      }
+
+      db.prepare(`INSERT INTO members (discord_id, username, display_name, rp_name, game_id)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username, display_name=excluded.display_name,
+        rp_name=excluded.rp_name, game_id=excluded.game_id`)
+        .run(interaction.user.id, interaction.user.username, rpName, rpName, gameId);
+      await guildMember.roles.add(roleIds.member, 'Cadastro interno concluído pelo Nigéria Bot');
+      db.prepare('INSERT INTO activity (discord_id, action, details) VALUES (?, ?, ?)')
+        .run(interaction.user.id, 'cadastro_concluido', `ID do jogo: ${gameId}`);
+      return interaction.reply({ content: 'Cadastro concluído! Seu cargo **Membro** foi atribuído. Bem-vindo à organização interna da Nigéria.', ephemeral: true });
+    }
+
     if (interaction.isButton() && interaction.customId.startsWith('shift_')) {
+      if (!interaction.guild) return interaction.reply({ content: 'Use este painel no servidor da Nigéria.', ephemeral: true });
       const guildMember = await interaction.guild.members.fetch(interaction.user.id);
       if (!hasRole(guildMember, roleIds.member)) {
         return interaction.reply({ content: 'Conclua seu cadastro interno para escolher um turno.', ephemeral: true });
@@ -92,7 +153,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   } catch (error) {
     console.error('Erro em interação:', error);
     if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-      await interaction.reply({ content: 'Ocorreu um erro ao processar. Tente novamente ou avise a administração.', ephemeral: true }).catch(() => {});
+      await interaction.reply({ content: 'Ocorreu um erro ao processar. Confira se o bot tem as permissões necessárias e avise a administração.', ephemeral: true }).catch(() => {});
     }
   }
 });
